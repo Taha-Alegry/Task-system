@@ -1,0 +1,116 @@
+
+import 'package:flutter/material.dart';
+import 'replies_list_screen.dart';
+import 'add_reply_screen.dart';
+import 'db_service.dart';
+
+class RequestDetailScreen extends StatefulWidget {
+  final Map<String, dynamic> request;
+
+  const RequestDetailScreen({Key? key, required this.request}) : super(key: key);
+
+  @override
+  State<RequestDetailScreen> createState() => _RequestDetailScreenState();
+}
+
+class _RequestDetailScreenState extends State<RequestDetailScreen> {
+  late Map<String, dynamic> requestData;
+  Map<String, dynamic>? latestReply;
+
+  @override
+  void initState() {
+    super.initState();
+    requestData = widget.request;
+    _loadLatestReply();
+  }
+
+  Future<void> _loadLatestReply() async {
+    final reply = await DBService().getLatestReplyForRequest(requestData['id']);
+    setState(() {
+      latestReply = reply;
+    });
+  }
+
+  void _goToAddReply() async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddReplyScreen(
+          requestId: requestData['id'],
+          responder: requestData['responder'] ?? 'مستخدم',
+        ),
+      ),
+    );
+
+    if (result != null && result['refresh'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تم إرسال الرد بنجاح')),
+      );
+      await _loadLatestReply(); // تحميل الرد الأخير مجددًا
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('تفاصيل الطلب')),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: ListView(
+          children: [
+            Text('العنوان:', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(requestData['title'] ?? ''),
+
+            SizedBox(height: 12),
+            Text('الوصف:', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(requestData['description'] ?? ''),
+
+            SizedBox(height: 12),
+            Text('الحالة:', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(requestData['status'] ?? ''),
+
+            SizedBox(height: 12),
+            Text('المرسل:', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(requestData['sender'] ?? ''),
+
+            SizedBox(height: 12),
+            Text('التاريخ:', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(requestData['date'] ?? ''),
+
+            SizedBox(height: 12),
+            Text('أحدث رد:', style: TextStyle(fontWeight: FontWeight.bold)),
+            latestReply != null
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(latestReply!['reply_text'] ?? ''),
+                    SizedBox(height: 4),
+                    Text('بواسطة: ${latestReply!['responder'] ?? ''}'),
+                    Text('في: ${latestReply!['reply_date'] ?? ''}'),
+                  ],
+                )
+              : Text('لا يوجد رد حتى الآن'),
+
+            SizedBox(height: 24),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => RepliesListScreen(requestId: requestData['id']),
+                  ),
+                );
+              },
+              child: Text('عرض الردود السابقة'),
+            ),
+            SizedBox(height: 12),
+            ElevatedButton(
+              onPressed: _goToAddReply,
+              child: Text('إضافة رد'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
